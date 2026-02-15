@@ -1,0 +1,15 @@
+{
+  "name": "ethnos-online",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Ethnos Online - Multiplayer board game",
+  "scripts": {
+    "build": "pnpm -r build",
+    "test": "pnpm -r test",
+    "lint": "pnpm -r lint",
+    "clean": "pnpm -r clean"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}
