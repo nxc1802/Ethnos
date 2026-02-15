@@ -1,22 +1,26 @@
 // ============================================================
-// Ethnos Online — Core Type Definitions
+// Ethnos Online — Core Type Definitions (2nd Edition)
 // ============================================================
 
-// === TRIBES (12 races) ===
-export enum Tribe {
-    CENTAUR = 'centaur',
-    DWARF = 'dwarf',
-    ELF = 'elf',
-    GIANT = 'giant',
-    HALFLING = 'halfling',
-    MERFOLK = 'merfolk',
-    MINOTAUR = 'minotaur',
-    ORC = 'orc',
-    SKELETON = 'skeleton',
-    TROLL = 'troll',
-    WINGFOLK = 'wingfolk',
-    WIZARD = 'wizard',
+// === CLANS (12 animal clans — 2nd Edition) ===
+export enum Clan {
+    BEAR = 'bear',
+    DEER = 'deer',
+    DOG = 'dog',
+    FOX = 'fox',
+    HORSE = 'horse',
+    KOI = 'koi',
+    MERCHANT = 'merchant',
+    MONKEY = 'monkey',
+    RABBIT = 'rabbit',
+    RAVEN = 'raven',
+    RED_PANDA = 'red_panda',
+    TIGER = 'tiger',
 }
+
+// Keep Tribe as alias for backward compatibility during migration
+export type Tribe = Clan;
+export const Tribe = Clan;
 
 // === COLORS (6 kingdoms) ===
 export enum Color {
@@ -79,8 +83,8 @@ export enum PlayerColor {
 export interface AllyCard {
     id: string;
     type: CardType.ALLY;
-    tribe: Tribe;
-    color: Color | null; // null for Halflings (in some editions)
+    tribe: Clan;
+    color: Color; // V2: All clans have colors (including Dog)
 }
 
 export interface DragonCard {
@@ -99,7 +103,7 @@ export interface Band {
     playerId: string;
     cards: AllyCard[];
     leaderId: string;
-    leaderTribe: Tribe;
+    leaderTribe: Clan;
     leaderColor: Color | null;
     size: number;
     age: number;
@@ -115,6 +119,7 @@ export interface Kingdom {
     name: string;
     gloryTokens: [number, number, number]; // [Age I, Age II, Age III]
     controlTokens: ControlToken[];
+    raccoonBonus: number; // V2: Extra points added by Raccoon (if exists) — future use
 }
 
 export interface ControlToken {
@@ -148,12 +153,12 @@ export interface PlayerState {
     gloryPoints: number;
     gloryHistory: GloryBreakdown[];
 
-    // Tribe-specific states
-    merfolkTrackLevel: number;
-    orcTokens: number;
-    trollTokens: number;
-    hasGiantToken: boolean;
-    giantLargestBandSize: number;
+    // Clan-specific states (V2)
+    koiBoardLevel: number;        // Koi: position on koi board (persists across ages)
+    monkeySettlement: Color[];    // Monkey: settlement markers (color of each leader played)
+    foxTokens: number[];          // Fox: array of token values collected
+    hasBearToken: boolean;        // Bear: holds the bear token
+    bearLargestBandSize: number;  // Bear: largest bear-led band size
 }
 
 // ============================================================
@@ -162,7 +167,7 @@ export interface PlayerState {
 
 export interface GloryBreakdown {
     age: number;
-    source: 'kingdom' | 'band' | 'giant' | 'orc' | 'troll' | 'other';
+    source: 'kingdom' | 'band' | 'bear' | 'monkey' | 'fox' | 'koi' | 'other';
     kingdom?: Color;
     bandId?: string;
     points: number;
@@ -185,10 +190,12 @@ export interface PlayerScoring {
 
 export interface GameConfig {
     playerCount: number; // 2-6
-    tribesInGame: Tribe[];
+    tribesInGame: Clan[];
     dragonCardCount: number;
     totalAges: number; // 2 or 3
     turnTimeoutSeconds: number; // -1 for unlimited
+    recruitmentMode: boolean; // V2 optional: refill market to min 3 cards
+    playerNames?: string[];
 }
 
 // Player count → configuration lookup
@@ -201,7 +208,7 @@ export const PLAYER_COUNT_CONFIG: Record<number, { tribes: number; dragons: numb
 };
 
 // ============================================================
-// Scoring Constants
+// Scoring Constants (V2 — higher values)
 // ============================================================
 
 export const BAND_GLORY_TABLE: Record<number, number> = {
@@ -213,7 +220,7 @@ export const BAND_GLORY_TABLE: Record<number, number> = {
     6: 15,
 };
 
-export const GIANT_GLORY_TABLE: Record<number, number> = {
+export const BEAR_GLORY_TABLE: Record<number, number> = {
     1: 1,
     2: 3,
     3: 6,
@@ -222,31 +229,32 @@ export const GIANT_GLORY_TABLE: Record<number, number> = {
     6: 21,
 };
 
-export const ORC_GLORY_TABLE: Record<number, number> = {
+export const MONKEY_GLORY_TABLE: Record<number, number> = {
     1: 1,
     2: 3,
     3: 6,
     4: 10,
+    5: 15,
 };
 
 /**
  * Glory token value pools — 6 values per tier (one per kingdom)
- * Shuffled and assigned randomly to kingdoms at game start.
+ * V2: Higher values — no 0-point tokens, added 12-point
  */
 export const GLORY_TOKEN_POOL = {
-    tier1: [1, 2, 2, 3, 3, 4],
-    tier2: [4, 4, 5, 5, 6, 6],
-    tier3: [6, 7, 7, 8, 8, 9],
+    tier1: [3, 4, 4, 5, 5, 6],
+    tier2: [5, 6, 6, 7, 7, 8],
+    tier3: [8, 9, 10, 10, 11, 12],
 };
 
-// Kingdom names
+// Kingdom names (V2 thematic)
 export const KINGDOM_NAMES: Record<Color, string> = {
-    [Color.RED]: 'Crimson Kingdom',
-    [Color.BLUE]: 'Azure Kingdom',
-    [Color.GREEN]: 'Verdant Kingdom',
-    [Color.ORANGE]: 'Amber Kingdom',
-    [Color.PURPLE]: 'Mystic Kingdom',
-    [Color.GRAY]: 'Stone Kingdom',
+    [Color.RED]: 'Crimson Highlands',
+    [Color.BLUE]: 'Azure Coast',
+    [Color.GREEN]: 'Emerald Forest',
+    [Color.ORANGE]: 'Amber Desert',
+    [Color.PURPLE]: 'Mystic Peaks',
+    [Color.GRAY]: 'Iron Marshes',
 };
 
 // ============================================================
@@ -278,10 +286,10 @@ export interface GameState {
     // Map
     kingdoms: Kingdom[];
 
-    // Tribe-specific global state
-    tribesInGame: Tribe[];
-    giantTokenHolder: string | null;
-    giantMaxBandSize: number;
+    // Clan-specific global state
+    tribesInGame: Clan[];
+    bearTokenHolder: string | null;
+    bearMaxBandSize: number;
 
     // History
     eventLog: GameEvent[];
@@ -302,10 +310,11 @@ export interface PlayBandAction {
     cardIds: string[];
     leaderId: string;
     // For abilities that need extra input:
-    elfKeepCardIds?: string[];        // Cards to keep (Elf ability)
-    merfolkTargetKingdom?: Color;     // Kingdom choice (Merfolk ability)
-    wingfolkTargetKingdom?: Color;    // Kingdom choice (Wingfolk ability)
-    centaurFollowUpBand?: PlayBandAction; // Second band (Centaur ability)
+    redPandaKeepCardIds?: string[];     // Cards to keep (Red Panda / Sage ability)
+    koiTargetKingdom?: Color;           // Kingdom choice (Koi ability)
+    deerTargetKingdom?: Color;          // Kingdom choice (Deer ability)
+    horseFollowUpBand?: PlayBandAction; // Second band (Horse ability)
+    monkeyRemoveCount?: number;         // Monkey: how many settlement markers to cash in
 }
 
 export type PlayerAction = RecruitAction | PlayBandAction;
@@ -376,7 +385,7 @@ export interface GameEvent {
 }
 
 // ============================================================
-// Tribe Ability Interface
+// Clan Ability Interface
 // ============================================================
 
 export enum AbilityTriggerPhase {
@@ -384,6 +393,7 @@ export enum AbilityTriggerPhase {
     ON_CONTROL_CHECK = 'on_control_check',
     ON_AGE_SCORING = 'on_age_scoring',
     ON_DISCARD = 'on_discard',
+    ON_AGE_END = 'on_age_end',
     PASSIVE = 'passive',
 }
 
@@ -402,7 +412,7 @@ export interface AbilityResult {
 }
 
 export interface FollowUpAction {
-    type: 'play_another_band' | 'choose_cards_to_keep' | 'choose_kingdom' | 'draw_cards';
+    type: 'play_another_band' | 'choose_cards_to_keep' | 'choose_kingdom' | 'draw_cards' | 'remove_monkey_markers';
     mandatory: boolean;
     count?: number;
 }
@@ -425,6 +435,11 @@ export function isDragonCard(card: Card): card is DragonCard {
     return card.type === CardType.DRAGON;
 }
 
-export const ALL_TRIBES = Object.values(Tribe);
+export const ALL_TRIBES = Object.values(Clan);
+export const ALL_CLANS = Object.values(Clan);
 export const ALL_COLORS = Object.values(Color);
 export const ALL_PLAYER_COLORS = Object.values(PlayerColor);
+
+// Legacy aliases
+export const GIANT_GLORY_TABLE = BEAR_GLORY_TABLE;
+export const ORC_GLORY_TABLE = MONKEY_GLORY_TABLE;

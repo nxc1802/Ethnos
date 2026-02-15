@@ -1,49 +1,49 @@
 import { AbilityRegistry } from './AbilityRegistry';
-import { CentaurAbility } from './CentaurAbility';
-import { DwarfAbility } from './DwarfAbility';
-import { ElfAbility } from './ElfAbility';
-import { GiantAbility } from './GiantAbility';
-import { HalflingAbility } from './HalflingAbility';
-import { MerfolkAbility } from './MerfolkAbility';
-import { MinotaurAbility } from './MinotaurAbility';
-import { OrcAbility } from './OrcAbility';
-import { SkeletonAbility } from './SkeletonAbility';
-import { TrollAbility } from './TrollAbility';
-import { WingfolkAbility } from './WingfolkAbility';
-import { WizardAbility } from './WizardAbility';
+import { BearAbility } from './BearAbility';
+import { DeerAbility } from './DeerAbility';
+import { DogAbility } from './DogAbility';
+import { FoxAbility } from './FoxAbility';
+import { HorseAbility } from './HorseAbility';
+import { KoiAbility } from './KoiAbility';
+import { MerchantAbility } from './MerchantAbility';
+import { MonkeyAbility } from './MonkeyAbility';
+import { RabbitAbility } from './RabbitAbility';
+import { RavenAbility } from './RavenAbility';
+import { RedPandaAbility } from './RedPandaAbility';
+import { TigerAbility } from './TigerAbility';
 
 export { AbilityRegistry, type ITribeAbility } from './AbilityRegistry';
-export { CentaurAbility } from './CentaurAbility';
-export { DwarfAbility } from './DwarfAbility';
-export { ElfAbility } from './ElfAbility';
-export { GiantAbility } from './GiantAbility';
-export { HalflingAbility } from './HalflingAbility';
-export { MerfolkAbility } from './MerfolkAbility';
-export { MinotaurAbility } from './MinotaurAbility';
-export { OrcAbility } from './OrcAbility';
-export { SkeletonAbility } from './SkeletonAbility';
-export { TrollAbility } from './TrollAbility';
-export { WingfolkAbility } from './WingfolkAbility';
-export { WizardAbility } from './WizardAbility';
+export { BearAbility } from './BearAbility';
+export { DeerAbility } from './DeerAbility';
+export { DogAbility } from './DogAbility';
+export { FoxAbility } from './FoxAbility';
+export { HorseAbility } from './HorseAbility';
+export { KoiAbility } from './KoiAbility';
+export { MerchantAbility } from './MerchantAbility';
+export { MonkeyAbility } from './MonkeyAbility';
+export { RabbitAbility } from './RabbitAbility';
+export { RavenAbility } from './RavenAbility';
+export { RedPandaAbility } from './RedPandaAbility';
+export { TigerAbility } from './TigerAbility';
 
 /**
- * Create a new AbilityRegistry with all 12 tribe abilities registered.
+ * Create a new AbilityRegistry with all 12 clan abilities registered (V2).
  */
 export function createDefaultRegistry(): AbilityRegistry {
     const registry = new AbilityRegistry();
 
-    registry.register(new CentaurAbility());
-    registry.register(new DwarfAbility());
-    registry.register(new ElfAbility());
-    registry.register(new GiantAbility());
-    registry.register(new HalflingAbility());
-    registry.register(new MerfolkAbility());
-    registry.register(new MinotaurAbility());
-    registry.register(new OrcAbility());
-    registry.register(new SkeletonAbility());
-    registry.register(new TrollAbility());
-    registry.register(new WingfolkAbility());
-    registry.register(new WizardAbility());
+    registry.register(new BearAbility());
+    registry.register(new DeerAbility());
+    registry.register(new DogAbility());
+    registry.register(new FoxAbility());
+    registry.register(new HorseAbility());
+    registry.register(new KoiAbility());
+    registry.register(new MerchantAbility());
+    registry.register(new MonkeyAbility());
+    registry.register(new RabbitAbility());
+    registry.register(new RavenAbility());
+    registry.register(new RedPandaAbility());
+    registry.register(new TigerAbility());
 
     return registry;
 }

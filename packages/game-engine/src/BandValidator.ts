@@ -1,29 +1,29 @@
-import { AllyCard, Tribe, Color } from './types';
+import { AllyCard, Clan, Color } from './types';
 
 /**
  * Check if a set of cards forms a valid band.
  *
  * Rules:
  * - Minimum 1 card
- * - ALL cards must share the same Tribe (race), OR
+ * - ALL cards must share the same Clan, OR
  * - ALL cards must share the same Color (region)
- * - Wizard cards act as wild for TRIBE matching (but NOT color matching)
- * - Must have at least 1 non-Wizard card (can't make all-Wizard band)
+ * - Merchant cards act as wild for CLAN matching (but NOT color matching)
+ * - Must have at least 1 non-Merchant card (can't make all-Merchant band)
  */
 export function isValidBand(cards: AllyCard[]): boolean {
     if (cards.length === 0) return false;
 
-    const wizards = cards.filter(c => c.tribe === Tribe.WIZARD);
-    const nonWizards = cards.filter(c => c.tribe !== Tribe.WIZARD);
+    const merchants = cards.filter(c => c.tribe === Clan.MERCHANT);
+    const nonMerchants = cards.filter(c => c.tribe !== Clan.MERCHANT);
 
-    // Must have at least 1 non-wizard to define the band
-    if (nonWizards.length === 0) return false;
+    // Must have at least 1 non-merchant to define the band
+    if (nonMerchants.length === 0) return false;
 
-    // Check: all non-wizard cards same tribe?
-    const tribes = new Set(nonWizards.map(c => c.tribe));
-    if (tribes.size === 1) return true;
+    // Check: all non-merchant cards same clan?
+    const clans = new Set(nonMerchants.map(c => c.tribe));
+    if (clans.size === 1) return true;
 
-    // Check: all cards same color? (Wizards must also match color for color-bands)
+    // Check: all cards same color? (Merchants must also match color for color-bands)
     const allColors = cards.map(c => c.color).filter((c): c is Color => c !== null);
     if (allColors.length === cards.length) {
         const uniqueColors = new Set(allColors);
@@ -34,24 +34,24 @@ export function isValidBand(cards: AllyCard[]): boolean {
 }
 
 /**
- * Get the effective tribe of a band.
- * For tribe-based bands: the common tribe of non-wizard cards.
- * For color-based bands: returns null (tribe is defined by the leader).
+ * Get the effective clan of a band.
+ * For clan-based bands: the common clan of non-merchant cards.
+ * For color-based bands: returns null (clan is defined by the leader).
  */
-export function getBandTribe(cards: AllyCard[]): Tribe | null {
-    const nonWizards = cards.filter(c => c.tribe !== Tribe.WIZARD);
-    if (nonWizards.length === 0) return null;
+export function getBandTribe(cards: AllyCard[]): Clan | null {
+    const nonMerchants = cards.filter(c => c.tribe !== Clan.MERCHANT);
+    if (nonMerchants.length === 0) return null;
 
-    const tribes = new Set(nonWizards.map(c => c.tribe));
-    if (tribes.size === 1) return nonWizards[0].tribe;
+    const clans = new Set(nonMerchants.map(c => c.tribe));
+    if (clans.size === 1) return nonMerchants[0].tribe;
 
-    return null; // Color-based band — tribe determined by leader
+    return null; // Color-based band — clan determined by leader
 }
 
 /**
  * Get the effective color of a band.
  * For color-based bands: the common color.
- * For tribe-based bands: returns null (color is defined by the leader).
+ * For clan-based bands: returns null (color is defined by the leader).
  */
 export function getBandColor(cards: AllyCard[]): Color | null {
     const allColors = cards.map(c => c.color).filter((c): c is Color => c !== null);
@@ -64,26 +64,26 @@ export function getBandColor(cards: AllyCard[]): Color | null {
 
 /**
  * Find all valid band combinations from a hand.
- * Returns arrays of card IDs that form valid bands.
+ * Returns arrays of cards that form valid bands.
  *
- * Strategy: Group by tribe and by color, then generate combinations.
+ * Strategy: Group by clan and by color, then generate combinations.
  */
 export function findAllValidBands(hand: AllyCard[]): AllyCard[][] {
     const validBands: AllyCard[][] = [];
     const seen = new Set<string>();
 
-    // 1. Tribe-based bands
-    const tribeGroups = groupByTribe(hand);
-    const wizards = hand.filter(c => c.tribe === Tribe.WIZARD);
+    // 1. Clan-based bands
+    const clanGroups = groupByClan(hand);
+    const merchants = hand.filter(c => c.tribe === Clan.MERCHANT);
 
-    for (const [tribe, cards] of Object.entries(tribeGroups)) {
-        if (tribe === Tribe.WIZARD) continue;
+    for (const [clan, cards] of Object.entries(clanGroups)) {
+        if (clan === Clan.MERCHANT) continue;
 
-        const availableCards = [...cards, ...wizards];
-        // Generate all subsets (min size 1, must include at least 1 non-wizard)
+        const availableCards = [...cards, ...merchants];
+        // Generate all subsets (min size 1, must include at least 1 non-merchant)
         const subsets = generateSubsets(availableCards, 1);
         for (const subset of subsets) {
-            if (subset.some(c => c.tribe !== Tribe.WIZARD) && isValidBand(subset)) {
+            if (subset.some(c => c.tribe !== Clan.MERCHANT) && isValidBand(subset)) {
                 const key = subset.map(c => c.id).sort().join(',');
                 if (!seen.has(key)) {
                     seen.add(key);
@@ -123,7 +123,7 @@ export function findValidLeaders(band: AllyCard[]): AllyCard[] {
 // Helper functions
 // ============================================================
 
-function groupByTribe(cards: AllyCard[]): Record<string, AllyCard[]> {
+function groupByClan(cards: AllyCard[]): Record<string, AllyCard[]> {
     const groups: Record<string, AllyCard[]> = {};
     for (const card of cards) {
         if (!groups[card.tribe]) groups[card.tribe] = [];

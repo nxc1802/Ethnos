@@ -1,16 +1,16 @@
 import {
-    GameState, PlayerState, Band, Kingdom, Color, Tribe,
+    GameState, PlayerState, Band, Kingdom, Color, Clan,
 } from './types';
 
 /**
  * Check if a player can place a control token with the given band.
  *
- * Rules:
- * - Leader must have a color (Halfling leaders cannot place tokens)
- * - Wingfolk leaders can place in ANY kingdom
- * - Merfolk leaders can place in any kingdom IF merfolk track >= 1
+ * V2 Rules:
+ * - All leaders have colors (Dog included) — so all leaders CAN place control
+ * - Deer leaders can place in ANY kingdom (wild color)
+ * - Koi leaders can place in any kingdom IF koi board level >= 1
  * - Band size must be > number of own tokens already in that kingdom
- * - Minotaur leader: band size must be >= (not >) existing tokens
+ * - Tiger leader: leader counts as 2 → effectively band.size + 1 for placement check
  */
 export function canPlaceControl(
     state: GameState,
@@ -22,11 +22,6 @@ export function canPlaceControl(
         return { canPlace: false, targetKingdoms: [], reason: 'Leader not found in band' };
     }
 
-    // Halflings as leaders cannot place control
-    if (leader.tribe === Tribe.HALFLING) {
-        return { canPlace: false, targetKingdoms: [], reason: 'Halfling leaders cannot place control tokens' };
-    }
-
     // Check remaining tokens
     if (player.totalControlTokens >= player.maxControlTokens) {
         return { canPlace: false, targetKingdoms: [], reason: 'No control tokens remaining' };
@@ -35,11 +30,11 @@ export function canPlaceControl(
     // Determine target kingdoms
     let possibleKingdoms: Color[];
 
-    if (leader.tribe === Tribe.WINGFOLK) {
-        // Wingfolk: can place in ANY kingdom
+    if (leader.tribe === Clan.DEER) {
+        // Deer: can place in ANY kingdom (wild color)
         possibleKingdoms = state.kingdoms.map(k => k.color);
-    } else if (leader.tribe === Tribe.MERFOLK && player.merfolkTrackLevel >= 1) {
-        // Merfolk with track advancement: can place in ANY kingdom
+    } else if (leader.tribe === Clan.KOI && player.koiBoardLevel >= 1) {
+        // Koi with board advancement: can place in ANY kingdom
         possibleKingdoms = state.kingdoms.map(k => k.color);
     } else if (leader.color !== null) {
         // Normal: must match leader color
@@ -49,16 +44,12 @@ export function canPlaceControl(
     }
 
     // Filter by placement requirement (band size vs existing tokens)
-    const isMinotaur = leader.tribe === Tribe.MINOTAUR;
+    const isTiger = leader.tribe === Clan.TIGER;
+    const effectiveBandSize = isTiger ? band.size + 1 : band.size; // Tiger: leader counts as 2
+
     const validKingdoms = possibleKingdoms.filter(color => {
         const existingTokens = player.controlTokensByKingdom[color] || 0;
-        if (isMinotaur) {
-            return band.size >= existingTokens + 1; // >= instead of >
-            // Actually: Minotaur needs band size >= existing tokens (not > existing tokens)
-            // Normal: band.size > existingTokens
-            // Minotaur: band.size >= existingTokens (effectively -1 requirement)
-        }
-        return band.size > existingTokens;
+        return effectiveBandSize > existingTokens;
     });
 
     if (validKingdoms.length === 0) {
@@ -110,18 +101,19 @@ export function placeControlToken(
 
 /**
  * Count control tokens for each player in a kingdom.
+ * V2: Fox tokens break ties (by total value, not count).
  */
 export function getKingdomControl(
     state: GameState,
     kingdomColor: Color,
-): { playerId: string; tokens: number; trollTokens: number }[] {
+): { playerId: string; tokens: number; foxTokenValue: number }[] {
     return state.players.map(p => ({
         playerId: p.id,
         tokens: p.controlTokensByKingdom[kingdomColor] || 0,
-        trollTokens: p.trollTokens,
+        foxTokenValue: p.foxTokens.reduce((sum, v) => sum + v, 0), // Fox: total value as tiebreaker
     })).filter(e => e.tokens > 0)
         .sort((a, b) => {
             if (b.tokens !== a.tokens) return b.tokens - a.tokens;
-            return b.trollTokens - a.trollTokens; // Troll tiebreaker
+            return b.foxTokenValue - a.foxTokenValue; // Fox tiebreaker (total value)
         });
 }

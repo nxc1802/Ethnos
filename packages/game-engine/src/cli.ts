@@ -5,7 +5,7 @@ import { GameEngine } from './GameEngine';
 import {
     GameState, GamePhase, PlayerState, AllyCard, Band,
     TurnAction, RecruitSource, PlayBandAction,
-    Color, Tribe, isAllyCard,
+    Color, Clan, isAllyCard,
 } from './types';
 import { isValidBand, findValidLeaders } from './BandValidator';
 import { canPlaceControl } from './ControlManager';
@@ -110,11 +110,11 @@ function colorIcon(color: Color | null): string {
     return color ? (icons[color] || '⬜') : '⬜';
 }
 
-function tribeIcon(tribe: Tribe): string {
+function tribeIcon(tribe: Clan): string {
     const icons: Record<string, string> = {
-        centaur: '🐴', dwarf: '⛏️', elf: '🧝', giant: '🗿',
-        halfling: '🍞', merfolk: '🧜', minotaur: '🐂', orc: '👹',
-        skeleton: '💀', troll: '🧌', wingfolk: '🦅', wizard: '🧙',
+        horse: '🐴', rabbit: '🐰', red_panda: '🐼', bear: '🐻',
+        dog: '🐕', koi: '🐟', tiger: '🐯', monkey: '🐵',
+        raven: '🐦‍⬛', fox: '🦊', deer: '🦌', merchant: '🧙',
     };
     return icons[tribe] || '❓';
 }
@@ -211,7 +211,7 @@ async function main(): Promise<void> {
                 // Show what happened
                 for (const event of actionResult.events) {
                     if (event.type === 'card_recruited') {
-                        console.log(`  ✅ Recruited: ${tribeIcon(event.data.tribe as Tribe)} ${event.data.tribe} ${colorIcon(event.data.color as Color)} ${event.data.color}`);
+                        console.log(`  ✅ Recruited: ${tribeIcon(event.data.tribe as Clan)} ${event.data.tribe} ${colorIcon(event.data.color as Color)} ${event.data.color}`);
                     } else if (event.type === 'dragon_revealed') {
                         console.log(`  🐉 DRAGON REVEALED! (${event.data.dragonCount}/${event.data.threshold})`);
                     } else if (event.type === 'age_ended') {
@@ -251,19 +251,19 @@ async function main(): Promise<void> {
                     leaderId: leader.id,
                 };
 
-                // Handle Elf keep cards
-                if (leader.tribe === Tribe.ELF) {
+                // Handle Red Panda keep cards
+                if (leader.tribe === Clan.RED_PANDA) {
                     const remaining = currentPlayer.hand.filter(c => !selectedCards.some(s => s.id === c.id));
                     if (remaining.length > 0) {
                         const maxKeep = Math.min(selectedCards.length, 3);
-                        console.log(`\n  🧝 Elf ability: Keep up to ${maxKeep} cards!`);
+                        console.log(`\n  🐼 Red Panda ability: Keep up to ${maxKeep} cards!`);
                         remaining.forEach((c, i) => {
                             console.log(`    [${i}] ${tribeIcon(c.tribe)} ${c.tribe} ${colorIcon(c.color)} ${c.color}`);
                         });
                         const keepStr = await ask('  Card indices to keep (comma-separated, or Enter to skip): ');
                         if (keepStr) {
                             const keepIndices = keepStr.split(',').map(s => parseInt(s.trim())).filter(n => !isNaN(n));
-                            bandAction.elfKeepCardIds = keepIndices
+                            bandAction.redPandaKeepCardIds = keepIndices
                                 .filter(i => i >= 0 && i < remaining.length)
                                 .slice(0, maxKeep)
                                 .map(i => remaining[i].id);
@@ -271,8 +271,8 @@ async function main(): Promise<void> {
                     }
                 }
 
-                // Handle Wingfolk/Merfolk kingdom choice
-                if (leader.tribe === Tribe.WINGFOLK || (leader.tribe === Tribe.MERFOLK && currentPlayer.merfolkTrackLevel >= 1)) {
+                // Handle Deer/Koi kingdom choice
+                if (leader.tribe === Clan.DEER || (leader.tribe === Clan.KOI && currentPlayer.koiBoardLevel >= 1)) {
                     const tempBand: Band = {
                         id: 'temp', playerId: currentPlayerId, cards: selectedCards,
                         leaderId: leader.id, leaderTribe: leader.tribe, leaderColor: leader.color,
@@ -286,8 +286,8 @@ async function main(): Promise<void> {
                         });
                         const kIdx = parseInt(await ask('  Kingdom index: '));
                         const targetK = controlCheck.targetKingdoms[Math.max(0, Math.min(kIdx, controlCheck.targetKingdoms.length - 1))];
-                        if (leader.tribe === Tribe.WINGFOLK) bandAction.wingfolkTargetKingdom = targetK;
-                        else bandAction.merfolkTargetKingdom = targetK;
+                        if (leader.tribe === Clan.DEER) bandAction.deerTargetKingdom = targetK;
+                        else bandAction.koiTargetKingdom = targetK;
                     }
                 }
 

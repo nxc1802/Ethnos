@@ -1,13 +1,13 @@
 import {
-    GameState, PlayerState, Kingdom, Color, Tribe, Band,
+    GameState, PlayerState, Kingdom, Color, Clan, Band,
     GloryBreakdown, ScoringResult, PlayerScoring,
-    BAND_GLORY_TABLE, GIANT_GLORY_TABLE, ORC_GLORY_TABLE,
+    BAND_GLORY_TABLE, BEAR_GLORY_TABLE, MONKEY_GLORY_TABLE,
     GameEvent,
 } from './types';
 import { getKingdomControl } from './ControlManager';
 
 /**
- * Score an entire age: kingdom glory + band glory + tribe bonuses.
+ * Score an entire age: kingdom glory + band glory + clan bonuses.
  */
 export function scoreAge(state: GameState): ScoringResult {
     const playerScores: PlayerScoring[] = [];
@@ -45,30 +45,30 @@ export function scoreAge(state: GameState): ScoringResult {
             });
         }
 
-        // 3. Giant Token Bonus
-        if (player.hasGiantToken && state.tribesInGame.includes(Tribe.GIANT)) {
-            const giantGlory = scoreGiantBonus(player.giantLargestBandSize);
-            if (giantGlory > 0) {
-                totalGlory += giantGlory;
+        // 3. Bear Token Bonus (V1: Giant)
+        if (player.hasBearToken && state.tribesInGame.includes(Clan.BEAR)) {
+            const bearGlory = scoreBearBonus(player.bearLargestBandSize);
+            if (bearGlory > 0) {
+                totalGlory += bearGlory;
                 breakdown.push({
                     age: state.currentAge,
-                    source: 'giant',
-                    points: giantGlory,
-                    description: `Giant Token (band size ${player.giantLargestBandSize}): ${giantGlory} Glory`,
+                    source: 'bear',
+                    points: bearGlory,
+                    description: `Bear Token (band size ${player.bearLargestBandSize}): ${bearGlory} Glory`,
                 });
             }
         }
 
-        // 4. Orc Token Bonus
-        if (player.orcTokens > 0 && state.tribesInGame.includes(Tribe.ORC)) {
-            const orcGlory = scoreOrcBonus(player.orcTokens);
-            if (orcGlory > 0) {
-                totalGlory += orcGlory;
+        // 4. Monkey Settlement Bonus (V1: Orc)
+        if (player.monkeySettlement.length > 0 && state.tribesInGame.includes(Clan.MONKEY)) {
+            const monkeyGlory = scoreMonkeyBonus(player.monkeySettlement.length);
+            if (monkeyGlory > 0) {
+                totalGlory += monkeyGlory;
                 breakdown.push({
                     age: state.currentAge,
-                    source: 'orc',
-                    points: orcGlory,
-                    description: `Orc Tokens (${player.orcTokens}): ${orcGlory} Glory`,
+                    source: 'monkey',
+                    points: monkeyGlory,
+                    description: `Monkey Settlement (${player.monkeySettlement.length} markers): ${monkeyGlory} Glory`,
                 });
             }
         }
@@ -91,7 +91,7 @@ export function scoreAge(state: GameState): ScoringResult {
  * Age 3: #1 scores tier III, #2 scores tier II, #3 scores tier I
  *
  * Ties: sum glory of tied positions, divide equally (round down).
- * Troll tokens break ties.
+ * Fox tokens break ties (by total value).
  */
 export function scoreKingdomForPlayer(
     state: GameState,
@@ -116,7 +116,7 @@ export function scoreKingdomForPlayer(
  * Calculate glory for a player in a kingdom, handling ties.
  */
 function calculatePositionalGlory(
-    ranking: { playerId: string; tokens: number; trollTokens: number }[],
+    ranking: { playerId: string; tokens: number; foxTokenValue: number }[],
     playerId: string,
     kingdom: Kingdom,
     maxPositions: number,
@@ -130,21 +130,13 @@ function calculatePositionalGlory(
 
     while (i < ranking.length) {
         // Find group of tied players at this token count
-        const currentTokens = ranking[i].tokens;
-        const currentTrolls = ranking[i].trollTokens;
-        const tiedGroup: string[] = [];
-
-        // Players with same tokens AND same trolls are truly tied
-        // Players with same tokens but different trolls are ordered by trolls
         let j = i;
-        while (j < ranking.length && ranking[j].tokens === currentTokens) {
-            // Check if this sub-group has same troll count
-            tiedGroup.push(ranking[j].playerId);
+        while (j < ranking.length && ranking[j].tokens === ranking[i].tokens) {
             j++;
         }
 
-        // Check if there are actual ties (same tokens AND same trolls)
-        const subGroups = groupByTrolls(ranking.slice(i, j));
+        // Check if there are actual ties (same tokens AND same fox value)
+        const subGroups = groupByFoxValue(ranking.slice(i, j));
 
         for (const subGroup of subGroups) {
             if (position >= maxPositions) break;
@@ -180,20 +172,21 @@ function calculatePositionalGlory(
 }
 
 /**
- * Group player IDs by troll token count (within a tied-token group).
+ * Group player IDs by fox token total value (within a tied-token group).
+ * V2: Fox tokens break ties by total value (not count like V1 Trolls).
  */
-function groupByTrolls(
-    ranking: { playerId: string; tokens: number; trollTokens: number }[],
+function groupByFoxValue(
+    ranking: { playerId: string; tokens: number; foxTokenValue: number }[],
 ): string[][] {
     const groups: Map<number, string[]> = new Map();
 
     for (const entry of ranking) {
-        const group = groups.get(entry.trollTokens) || [];
+        const group = groups.get(entry.foxTokenValue) || [];
         group.push(entry.playerId);
-        groups.set(entry.trollTokens, group);
+        groups.set(entry.foxTokenValue, group);
     }
 
-    // Return sorted by troll count descending (most trolls = better position)
+    // Return sorted by fox value descending (higher value = better position)
     return Array.from(groups.entries())
         .sort((a, b) => b[0] - a[0])
         .map(([, playerIds]) => playerIds);
@@ -217,13 +210,13 @@ function getGloryValuesForAge(kingdom: Kingdom, age: number): number[] {
 
 /**
  * Score a single band's glory.
- * Handles Dwarf leader bonus (+1 effective size).
+ * Handles Rabbit leader bonus (+1 effective size). (V1: Dwarf)
  */
 export function scoreBand(band: Band): number {
     let effectiveSize = band.size;
 
-    // Dwarf leader: +1 effective size for scoring
-    if (band.leaderTribe === Tribe.DWARF) {
+    // Rabbit leader: +1 effective size for scoring
+    if (band.leaderTribe === Clan.RABBIT) {
         effectiveSize += 1;
     }
 
@@ -232,19 +225,19 @@ export function scoreBand(band: Band): number {
 }
 
 /**
- * Score Giant bonus based on largest giant-led band size.
+ * Score Bear bonus based on largest bear-led band size. (V1: Giant)
  */
-export function scoreGiantBonus(bandSize: number): number {
+export function scoreBearBonus(bandSize: number): number {
     const cappedSize = Math.min(bandSize, 6);
-    return GIANT_GLORY_TABLE[cappedSize] ?? 21;
+    return BEAR_GLORY_TABLE[cappedSize] ?? 21;
 }
 
 /**
- * Score Orc bonus based on orc tokens accumulated this age.
+ * Score Monkey bonus based on settlement markers. (V1: Orc)
  */
-export function scoreOrcBonus(orcTokens: number): number {
-    const cappedTokens = Math.min(orcTokens, 4);
-    return ORC_GLORY_TABLE[cappedTokens] ?? 10;
+export function scoreMonkeyBonus(markerCount: number): number {
+    const cappedCount = Math.min(markerCount, 5);
+    return MONKEY_GLORY_TABLE[cappedCount] ?? 15;
 }
 
 /**

@@ -3,7 +3,7 @@
 import { GameEngine } from './GameEngine';
 import {
     GameState, GamePhase, TurnAction, RecruitSource,
-    PlayBandAction, Tribe,
+    PlayBandAction, Clan,
 } from './types';
 import { findAllValidBands, findValidLeaders } from './BandValidator';
 
@@ -11,7 +11,7 @@ import { findAllValidBands, findValidLeaders } from './BandValidator';
  * Simulate a single game with random valid moves.
  * Returns the final game state.
  */
-export function simulateGame(playerCount: number = 3, tribes?: Tribe[]): {
+export function simulateGame(playerCount: number = 3, clans?: Clan[]): {
     state: GameState;
     turns: number;
     errors: string[];
@@ -21,7 +21,7 @@ export function simulateGame(playerCount: number = 3, tribes?: Tribe[]): {
     const errors: string[] = [];
 
     try {
-        state = engine.createGame({ playerCount, tribesInGame: tribes });
+        state = engine.createGame({ playerCount, tribesInGame: clans });
         const startResult = engine.startGame(state);
         state = startResult.newState;
     } catch (err: any) {

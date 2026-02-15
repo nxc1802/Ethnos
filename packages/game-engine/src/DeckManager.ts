@@ -1,6 +1,6 @@
 
 import {
-    Card, AllyCard, DragonCard, CardType, Tribe, Color, ALL_COLORS,
+    Card, AllyCard, DragonCard, CardType, Clan, Color, ALL_COLORS,
 } from './types';
 
 /**
@@ -22,22 +22,22 @@ export function shuffle<T>(array: T[]): T[] {
 }
 
 /**
- * Build ally cards for a given set of tribes.
- * Each tribe gets 12 cards (2 per color). Halflings get 24 (4 per color).
+ * Build ally cards for a given set of clans.
+ * V2: ALL clans get 12 cards (2 per color). No more Halfling doubling.
  */
-export function buildAllyCards(tribes: Tribe[]): AllyCard[] {
+export function buildAllyCards(clans: Clan[]): AllyCard[] {
     const cards: AllyCard[] = [];
 
-    for (const tribe of tribes) {
-        const cardsPerColor = tribe === Tribe.HALFLING ? 4 : 2;
+    for (const clan of clans) {
+        const cardsPerColor = 2; // V2: all clans get 2 per color
 
         for (const color of ALL_COLORS) {
             for (let i = 0; i < cardsPerColor; i++) {
                 cards.push({
                     id: generateId(),
                     type: CardType.ALLY,
-                    tribe,
-                    color, // Halflings DO have colors (they just can't place control as leader)
+                    tribe: clan,
+                    color, // V2: all clans have colors (including Dog)
                 });
             }
         }
@@ -64,7 +64,7 @@ export function buildDragonCards(count: number): DragonCard[] {
  * Build a complete deck: shuffled ally cards with dragon cards inserted in the bottom half.
  *
  * Rules:
- * 1. Create all ally cards for the selected tribes
+ * 1. Create all ally cards for the selected clans
  * 2. Shuffle the ally cards
  * 3. Split into two halves
  * 4. Insert dragon cards into the BOTTOM half
@@ -73,8 +73,8 @@ export function buildDragonCards(count: number): DragonCard[] {
  *
  * The deck is oriented so that index 0 = bottom, last index = top (pop from end to draw).
  */
-export function buildDeck(tribes: Tribe[], dragonCount: number): Card[] {
-    const allyCards = buildAllyCards(tribes);
+export function buildDeck(clans: Clan[], dragonCount: number): Card[] {
+    const allyCards = buildAllyCards(clans);
     shuffle(allyCards);
 
     const midpoint = Math.floor(allyCards.length / 2);
@@ -115,10 +115,9 @@ export function countCardsByType(deck: Card[]): { ally: number; dragon: number }
 }
 
 /**
- * Get total card count for a set of tribes.
+ * Get total card count for a set of clans.
+ * V2: all clans have 12 cards.
  */
-export function getTotalCardCount(tribes: Tribe[]): number {
-    return tribes.reduce((total, tribe) => {
-        return total + (tribe === Tribe.HALFLING ? 24 : 12);
-    }, 0);
+export function getTotalCardCount(clans: Clan[]): number {
+    return clans.length * 12;
 }

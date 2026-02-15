@@ -2,11 +2,11 @@ import {
     GameState, GameConfig, GamePhase, GameEvent,
     PlayerState, PlayerAction, TurnAction, RecruitSource,
     PlayBandAction, RecruitAction, Band,
-    AllyCard, Card, CardType, Color, Tribe,
+    AllyCard, Card, CardType, Color, Clan,
     Kingdom, ValidationResult, ExecutionResult, ValidActions,
     RecruitOption, BandOption,
     PlayerColor, PlayerStatus, ALL_PLAYER_COLORS,
-    PLAYER_COUNT_CONFIG, ALL_TRIBES, ALL_COLORS,
+    PLAYER_COUNT_CONFIG, ALL_CLANS, ALL_COLORS,
     KINGDOM_NAMES, GLORY_TOKEN_POOL,
     isAllyCard, isDragonCard,
 } from './types';
@@ -22,7 +22,7 @@ function generateId(): string {
 }
 
 /**
- * Main Game Engine — orchestrates all game logic.
+ * Main Game Engine — orchestrates all game logic (V2 Edition).
  *
  * Usage:
  *   const engine = new GameEngine();
@@ -52,16 +52,17 @@ export class GameEngine {
         const pcConfig = PLAYER_COUNT_CONFIG[playerCount];
         if (!pcConfig) throw new Error(`Invalid player count: ${playerCount}`);
 
-        // Select tribes
-        const tribes = config.tribesInGame || this.selectRandomTribes(pcConfig.tribes);
-        if (tribes.length < pcConfig.tribes) throw new Error(`Need at least ${pcConfig.tribes} tribes`);
+        // Select clans
+        const clans = config.tribesInGame || this.selectRandomClans(pcConfig.tribes);
+        if (clans.length < pcConfig.tribes) throw new Error(`Need at least ${pcConfig.tribes} clans`);
 
         const fullConfig: GameConfig = {
             playerCount,
-            tribesInGame: tribes,
+            tribesInGame: clans,
             dragonCardCount: config.dragonCardCount ?? pcConfig.dragons,
             totalAges: config.totalAges ?? pcConfig.ages,
             turnTimeoutSeconds: config.turnTimeoutSeconds ?? -1,
+            recruitmentMode: config.recruitmentMode ?? false,
         };
 
         // Build kingdoms
@@ -86,9 +87,9 @@ export class GameEngine {
             dragonCardsRevealed: 0,
             dragonThreshold: fullConfig.dragonCardCount,
             kingdoms,
-            tribesInGame: tribes,
-            giantTokenHolder: null,
-            giantMaxBandSize: 0,
+            tribesInGame: clans,
+            bearTokenHolder: null,
+            bearMaxBandSize: 0,
             eventLog: [],
         };
 
@@ -109,7 +110,7 @@ export class GameEngine {
             data: {
                 gameId: newState.gameId,
                 playerCount: newState.config.playerCount,
-                tribes: newState.tribesInGame,
+                clans: newState.tribesInGame,
                 totalAges: newState.totalAges,
             },
             timestamp: Date.now(),
@@ -119,7 +120,8 @@ export class GameEngine {
     }
 
     /**
-     * Start a new age — shuffle deck, deal initial hand, reset tokens.
+     * Start a new age — shuffle deck, deal initial hand, reset age-specific tokens.
+     * V2: Koi board persists across ages. Monkey settlement resets. Fox tokens reset.
      */
     private startNewAge(state: GameState): GameState {
         let newState = { ...state };
@@ -134,23 +136,24 @@ export class GameEngine {
         newState.market = [];
 
         // Reset age-specific player state
+        // V2: koiBoardLevel PERSISTS across ages (not reset)
         newState.players = newState.players.map(p => ({
             ...p,
             hand: [],
             handSize: 0,
-            // Reset tribe-specific age tokens
-            orcTokens: 0,
-            trollTokens: 0,
-            merfolkTrackLevel: 0,
+            // Reset age-specific clan tokens
+            monkeySettlement: [], // Monkey resets each age
+            foxTokens: [],       // Fox resets each age
+            // koiBoardLevel: NOT reset — koi board persists
         }));
 
-        // Giant token resets each age
-        newState.giantTokenHolder = null;
-        newState.giantMaxBandSize = 0;
+        // Bear token resets each age
+        newState.bearTokenHolder = null;
+        newState.bearMaxBandSize = 0;
         newState.players = newState.players.map(p => ({
             ...p,
-            hasGiantToken: false,
-            giantLargestBandSize: 0,
+            hasBearToken: false,
+            bearLargestBandSize: 0,
         }));
 
         // Deal initial cards (1 per player)
@@ -167,6 +170,9 @@ export class GameEngine {
                 i--; // Retry
             }
         }
+
+        // V2: If recruitment mode enabled, ensure market has at least 3 cards
+        // (At game start market is empty, so nothing to refill yet)
 
         // Randomize starting player each age
         newState.currentPlayerIndex = 0;
@@ -202,10 +208,20 @@ export class GameEngine {
             const result = this.executeRecruit(newState, playerId, action);
             newState = result.newState;
             events.push(...result.events);
+
+            // V2: Recruitment mode — refill market to 3 from deck after recruit
+            if (newState.config.recruitmentMode) {
+                newState = this.refillMarket(newState);
+            }
         } else if (action.type === TurnAction.PLAY_BAND) {
             const result = this.executePlayBand(newState, playerId, action);
             newState = result.newState;
             events.push(...result.events);
+
+            // V2: Recruitment mode — refill market to 3 from deck after playing band
+            if (newState.config.recruitmentMode) {
+                newState = this.refillMarket(newState);
+            }
         }
 
         // Check for age end
@@ -231,7 +247,7 @@ export class GameEngine {
                 newState = this.startNewAge(newState);
             }
         } else {
-            // Advance turn (unless centaur follow-up)
+            // Advance turn
             newState = this.advanceTurn(newState);
         }
 
@@ -306,7 +322,7 @@ export class GameEngine {
 
         // Validate band formation
         if (!isValidBand(bandCards)) {
-            errors.push('Cards do not form a valid band (must share tribe or color)');
+            errors.push('Cards do not form a valid band (must share clan or color)');
         }
 
         // Validate leader
@@ -343,9 +359,6 @@ export class GameEngine {
                         },
                         timestamp: Date.now(),
                     });
-
-                    // Dragon goes to a discard pile (removed from game)
-                    // Player's turn ends but they recruited nothing
                 } else if (isAllyCard(card)) {
                     newState.players = newState.players.map((p, i) => {
                         if (i !== playerIndex) return p;
@@ -447,15 +460,15 @@ export class GameEngine {
             // Determine target kingdom
             let targetKingdom: Color;
             if (
-                leader.tribe === Tribe.WINGFOLK && action.wingfolkTargetKingdom &&
-                controlResult.targetKingdoms.includes(action.wingfolkTargetKingdom)
+                leader.tribe === Clan.DEER && action.deerTargetKingdom &&
+                controlResult.targetKingdoms.includes(action.deerTargetKingdom)
             ) {
-                targetKingdom = action.wingfolkTargetKingdom;
+                targetKingdom = action.deerTargetKingdom;
             } else if (
-                leader.tribe === Tribe.MERFOLK && action.merfolkTargetKingdom &&
-                controlResult.targetKingdoms.includes(action.merfolkTargetKingdom)
+                leader.tribe === Clan.KOI && action.koiTargetKingdom &&
+                controlResult.targetKingdoms.includes(action.koiTargetKingdom)
             ) {
-                targetKingdom = action.merfolkTargetKingdom;
+                targetKingdom = action.koiTargetKingdom;
             } else {
                 targetKingdom = controlResult.targetKingdoms[0]; // Default: first valid
             }
@@ -472,7 +485,7 @@ export class GameEngine {
             });
         }
 
-        // 6. Handle Skeleton ability: draw 2 cards
+        // 6. Handle Raven ability: draw cards = band size (V1: Skeleton drew 2)
         if (abilityEffect.followUpRequired?.type === 'draw_cards') {
             const drawCount = abilityEffect.followUpRequired.count || 2;
             for (let i = 0; i < drawCount; i++) {
@@ -492,11 +505,11 @@ export class GameEngine {
             }
         }
 
-        // 7. Discard remaining hand to market (Elf can keep some)
+        // 7. Discard remaining hand to market (Red Panda / Sage can keep some)
         let keptCards: AllyCard[] = [];
-        if (leader.tribe === Tribe.ELF && action.elfKeepCardIds && action.elfKeepCardIds.length > 0) {
+        if (leader.tribe === Clan.RED_PANDA && action.redPandaKeepCardIds && action.redPandaKeepCardIds.length > 0) {
             const maxKeep = Math.min(band.size, 3);
-            const keepIds = action.elfKeepCardIds.slice(0, maxKeep);
+            const keepIds = action.redPandaKeepCardIds.slice(0, maxKeep);
             keptCards = remainingHand.filter(c => keepIds.includes(c.id));
         }
 
@@ -510,7 +523,7 @@ export class GameEngine {
                 data: {
                     count: discardedCards.length,
                     keptCount: keptCards.length,
-                    tribes: discardedCards.map(c => c.tribe),
+                    clans: discardedCards.map(c => c.tribe),
                 },
                 timestamp: Date.now(),
             });
@@ -532,7 +545,7 @@ export class GameEngine {
     }
 
     /**
-     * Trigger a tribe ability based on the leader's tribe.
+     * Trigger a clan ability based on the leader's clan.
      */
     private triggerAbility(state: GameState, player: PlayerState, band: Band): {
         stateChanges?: Partial<GameState>;
@@ -545,7 +558,7 @@ export class GameEngine {
             return { events: [] };
         }
 
-        // Only trigger if tribe is active in this game
+        // Only trigger if clan is active in this game
         if (ability.triggerPhase === AbilityTriggerPhase.ON_BAND_PLAYED ||
             ability.triggerPhase === AbilityTriggerPhase.ON_CONTROL_CHECK ||
             ability.triggerPhase === AbilityTriggerPhase.ON_DISCARD) {
@@ -593,6 +606,11 @@ export class GameEngine {
         let newState = { ...state, phase: GamePhase.SCORING };
         const events: GameEvent[] = [];
 
+        // V2: Remove all Dog cards at age end (from hands, market, played bands)
+        if (newState.tribesInGame.includes(Clan.DOG)) {
+            newState = this.removeDogCards(newState);
+        }
+
         // Score the age
         const scoring = scoreAge(newState);
         newState = applyScoringToState(newState, scoring);
@@ -634,6 +652,47 @@ export class GameEngine {
         return { newState, events };
     }
 
+    /**
+     * V2 Dog ability: Remove all Dog cards from hands, market, and played bands at age end.
+     */
+    private removeDogCards(state: GameState): GameState {
+        let newState = { ...state };
+
+        // Remove from hands
+        newState.players = newState.players.map(p => ({
+            ...p,
+            hand: p.hand.filter(c => c.tribe !== Clan.DOG),
+            handSize: p.hand.filter(c => c.tribe !== Clan.DOG).length,
+        }));
+
+        // Remove from market
+        newState.market = newState.market.filter(c => c.tribe !== Clan.DOG);
+
+        // Note: Played bands with Dog cards still count for scoring this age
+        // Dog cards are removed from the game after scoring, so future ages won't have them
+        // The deck rebuild handles this naturally
+
+        return newState;
+    }
+
+    /**
+     * V2 Recruitment mode: Refill market to minimum 3 cards from deck.
+     */
+    private refillMarket(state: GameState): GameState {
+        let newState = { ...state };
+        while (newState.market.length < 3 && newState.deck.length > 0) {
+            const [card, remainingDeck] = drawCard(newState.deck);
+            newState.deck = remainingDeck;
+            if (card && isAllyCard(card)) {
+                newState.market = [...newState.market, card];
+            } else if (card && isDragonCard(card)) {
+                // Dragon revealed during market refill
+                newState.dragonCardsRevealed += 1;
+            }
+        }
+        return newState;
+    }
+
     // ============================================================
     // Valid Actions Query
     // ============================================================
@@ -667,7 +726,6 @@ export class GameEngine {
             const validBands = findAllValidBands(player.hand);
             for (const bandCards of validBands) {
                 const leaders = findValidLeaders(bandCards);
-                // For each leader, determine valid target kingdoms
                 const cardIds = bandCards.map(c => c.id);
                 const possibleLeaders = leaders.map(l => l.id);
 
@@ -729,8 +787,8 @@ export class GameEngine {
     // Helpers
     // ============================================================
 
-    private selectRandomTribes(count: number): Tribe[] {
-        const available = shuffle([...ALL_TRIBES]);
+    private selectRandomClans(count: number): Clan[] {
+        const available = shuffle([...ALL_CLANS]);
         return available.slice(0, count);
     }
 
@@ -744,6 +802,7 @@ export class GameEngine {
             name: KINGDOM_NAMES[color],
             gloryTokens: [tier1[i], tier2[i], tier3[i]] as [number, number, number],
             controlTokens: [],
+            raccoonBonus: 0,
         }));
     }
 
@@ -763,11 +822,12 @@ export class GameEngine {
             maxControlTokens: 12,
             gloryPoints: 0,
             gloryHistory: [],
-            merfolkTrackLevel: 0,
-            orcTokens: 0,
-            trollTokens: 0,
-            hasGiantToken: false,
-            giantLargestBandSize: 0,
+            // V2 clan-specific states
+            koiBoardLevel: 0,
+            monkeySettlement: [],
+            foxTokens: [],
+            hasBearToken: false,
+            bearLargestBandSize: 0,
         }));
     }
 }

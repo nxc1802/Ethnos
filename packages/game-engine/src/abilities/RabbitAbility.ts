@@ -1,23 +1,22 @@
 import { ITribeAbility } from './AbilityRegistry';
 import {
-    Tribe, AbilityTriggerPhase, AbilityContext, AbilityResult,
+    Clan, AbilityTriggerPhase, AbilityContext, AbilityResult,
     GameState, PlayerState, ScoringModification,
 } from '../types';
 
 /**
- * DWARF — Band counts as +1 size for scoring purposes.
+ * RABBIT (V1: Dwarf) — Band counts as +1 size for scoring purposes.
  *
  * Trigger: PASSIVE (scoring modification)
- * Effect: When scoring, Dwarf-led bands are treated as 1 card larger.
+ * Effect: When scoring, Rabbit-led bands are treated as 1 card larger.
  */
-export class DwarfAbility implements ITribeAbility {
-    readonly tribe = Tribe.DWARF;
-    readonly name = 'Stout Resolve';
-    readonly description = 'Bands with a Dwarf leader count as one card larger when scoring Glory.';
+export class RabbitAbility implements ITribeAbility {
+    readonly tribe = Clan.RABBIT;
+    readonly name = 'Lucky Foot';
+    readonly description = 'Bands with a Rabbit leader count as one card larger when scoring Glory.';
     readonly triggerPhase = AbilityTriggerPhase.PASSIVE;
 
     execute(context: AbilityContext): AbilityResult {
-        // Passive ability — scoring handled in ScoringEngine directly
         return {
             events: [{
                 type: 'ability_triggered',
@@ -33,12 +32,12 @@ export class DwarfAbility implements ITribeAbility {
     }
 
     scoringModification(player: PlayerState, state: GameState): ScoringModification {
-        const dwarfBands = player.playedBands.filter(
-            b => b.leaderTribe === Tribe.DWARF && b.age === state.currentAge
+        const rabbitBands = player.playedBands.filter(
+            b => b.leaderTribe === Clan.RABBIT && b.age === state.currentAge
         );
         return {
-            bandSizeModifiers: dwarfBands.map(b => ({ bandId: b.id, modifier: 1 })),
-            source: 'dwarf_ability',
+            bandSizeModifiers: rabbitBands.map(b => ({ bandId: b.id, modifier: 1 })),
+            source: 'rabbit_ability',
         };
     }
 }

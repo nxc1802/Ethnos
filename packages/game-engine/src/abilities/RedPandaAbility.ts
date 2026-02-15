@@ -1,19 +1,19 @@
 import { ITribeAbility } from './AbilityRegistry';
 import {
-    Tribe, AbilityTriggerPhase, AbilityContext, AbilityResult,
+    Clan, AbilityTriggerPhase, AbilityContext, AbilityResult,
 } from '../types';
 
 /**
- * ELF — Keep 1–3 cards from your hand when playing a band.
+ * RED PANDA / Sage (V1: Elf) — Keep cards from hand when playing a band.
  *
  * Trigger: ON_DISCARD
  * Effect: Instead of discarding ALL remaining cards when playing a band,
  *         keep up to (band size) cards (max 3).
  */
-export class ElfAbility implements ITribeAbility {
-    readonly tribe = Tribe.ELF;
-    readonly name = 'Forest Wisdom';
-    readonly description = 'After playing a band with an Elf leader, keep up to 3 cards from your remaining hand instead of discarding all.';
+export class RedPandaAbility implements ITribeAbility {
+    readonly tribe = Clan.RED_PANDA;
+    readonly name = 'Sage Wisdom';
+    readonly description = 'After playing a band with a Red Panda leader, keep up to 3 cards from your remaining hand instead of discarding all.';
     readonly triggerPhase = AbilityTriggerPhase.ON_DISCARD;
 
     execute(context: AbilityContext): AbilityResult {
